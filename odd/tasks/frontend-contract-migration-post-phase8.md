@@ -144,8 +144,9 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 - **T3** S3,S7 — Subscription read layer: `subscription.d.ts`, `planChange.d.ts`, `payment.d.ts`
   under `features/billing/schemas/output`, service (`GET /billing/subscriptions`,
   `GET /billing/subscriptions/{id}`), query keys, `useSubscriptions`/`useSubscription`, and a
-  derived `useSubscriptionState` (status, plan_type, entitled, owner/admin flags). · Route: inline ·
-  Commit: 5ee77fd · DONE (L3)
+  derived `useSubscriptionState` (subscription, status, entitled, expired); plan_type and role
+  flags belong to the gate state hook added in F4/T15. · Route: inline ·
+  Commit: 5ee77fd + L4 follow-up · DONE (L4)
 - **T4** S3 — Gate state helpers over the tenant payload (`plan_type`, `features`, `quotas`)
   combined with subscription state, with tests for entitlement per status (trial/active true;
   pending/past_due/paused/canceled/expired false). · Route: inline · Commit: 5ee77fd · DONE (L3)
@@ -264,3 +265,11 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   `is_expired`; `plan` is nullable; `MoneyVO` typed `{amount: number, currency: string}` pending
   confirmation at manual test. `.env` access is blocked by the harness; the user was asked to
   add `VITE_MP_PUBLIC_KEY=` (blank) and will be reminded at T8.
+- **L4** (2026-12-19) Independent verifier (`gentle-ai-verify`) for T1-T4 returned PASS on S1,
+  S2, S3, S7 and S11, with three T3 gaps: `planChange.d.ts` missing, `payment.d.ts` still under
+  finance, and `useSubscriptionState` missing `status`. Fixed in `92e240f` (plan change + payment
+  schemas; payment moved to `billing/schemas/output`; `status` exposed) and `77a3fae` (tests for
+  409 toast, 403 without details, exact period boundaries, trial date fallback and order
+  independence). Checks after fixes: `tsc -b` ok, `npm run test` 83 passed, `npm run lint` 0
+  errors. Slice boundary: 965 authored lines across 7 commits (past the ~400-line guidance); kept
+  as local reviewable slices, no push.
