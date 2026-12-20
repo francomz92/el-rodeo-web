@@ -1,0 +1,256 @@
+# Feature: Frontend contract migration — post-Phase-8 (password reset, quota gates, billing)
+
+Status: planned
+Objective: Implement the four post-Phase-8 backend contracts in `el-rodeo-web`: password reset by
+code, quota/feature gates, the billing HTTP surface, and the subscription lifecycle, including
+central 403/409 handling and verified gate UX.
+Branch: `feat/post-phase8-contracts` (from `main` at `1f88c12`)
+Delivery: work-unit commits on the feature branch; no push until the user asks.
+Test runners: `npm run build`, `npm run lint`, `npm run test` (vitest), manual browser check against the local API.
+Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fronend_doc/contracts/`
+(`password-reset-code.md`, `quota-and-feature-gates.md`, `billing-subscriptions.md`,
+`subscription-lifecycle.md`) and `migration-status.md`. Backend and docs are never modified.
+
+## Specs
+
+- **S1** (verbatim, L1) "Vamos a implementar en el frontend los contratos backend que faltan." —
+  implement the four post-Phase-8 contracts in `el-rodeo-web`; backend and `el-rodeo-api/fronend_doc/`
+  stay read-only (L1: "No modifiques el backend ni los documentos de fronend_doc.").
+- **S2** (verbatim, L1) "F1 fundaciones (403/409 + estado de suscripción/plan)" — fix the error layer so
+  403 `plan_required_error` and 409 `quota_exceeded_error` surface `error.message`; per
+  `quota-and-feature-gates.md` §5/§8.1-8.2 a 403 `details` entry `{field: "plan_type"}` is a plan
+  explanation, never routed to the form mapper. Existing validation-error behavior for form field
+  mapping is preserved.
+- **S3** (verbatim, L1) "F1 fundaciones (403/409 + estado de suscripción/plan)" — derive plan and gate
+  state from `GET /billing/subscriptions` plus the tenant payload (`plan.plan_type`, `features`,
+  `quotas`); `billing-subscriptions.md` §2 and `subscription-lifecycle.md` §8 require not trusting a
+  stale `tenant.plan.plan_type` alone.
+- **S4** (verbatim, L1) "F2 password reset" — add public `POST /auth/password-reset/request` and
+  `POST /auth/password-reset/confirm` plus their screens (`password-reset-code.md` §3, §8): neutral
+  response that never reveals account existence, six-digit code kept as a string (leading zeros),
+  password 8-50 characters, 429 handling, one-live-code / 5-attempt reminder, redirect to `/login`
+  on success with cached session/query state cleared.
+- **S5** (verbatim, L1) "F3 billing (suscripción, activación, upgrade/downgrade, cancelación, pagos,
+  webhooks opcional)" — endpoint set, role matrix and payloads from `billing-subscriptions.md` §2
+  (OWNER mutations, ADMIN+ payments/webhooks, any tenant role reads) and the lifecycle rules from
+  `subscription-lifecycle.md`.
+- **S6** (verbatim, L1) "No uses POST /billing/subscriptions para cambiar de plan mientras siga el gap
+  del backend (no actualiza plan_id); los upgrades de una suscripción activa van por PUT
+  /billing/subscriptions/plan." — activation via `POST /billing/subscriptions` never switches plan;
+  active-subscription plan changes go through `PUT /billing/subscriptions/plan`
+  (`subscription-lifecycle.md` §3.7 gap 2).
+- **S7** (verbatim, L1) "No construyas UI para pending_plan_id/scheduled_plan_id: no están expuestos
+  (ver sección 3.7 del doc de lifecycle)." — also excludes `pending_since`, `scheduled_effective_at`,
+  `next_billing_date`, `metadata` (`billing-subscriptions.md` §2, `subscription-lifecycle.md` §3.7 gap 3).
+- **S8** (verbatim, L1) "F4 UX de gates y cuotas" — 403 upgrade wall (list/detail show an explained
+  empty state, not an empty list), 409 toast with upgrade path, `quota_warnings` rendering, and gate
+  UI driven by the tenant payload + subscription state (`quota-and-feature-gates.md` §8.3-8.6).
+- **S9** (verbatim, L1) "F5 verificación (build, lint, tests y prueba manual contra la API local)."
+  and "Verificá con los comandos del repo (npm run build / lint / test) y con el navegador contra la
+  API local."
+- **S10** (verbatim, L1) "Si un contrato no coincide con el código o una respuesta real, reportalo
+  antes de inventar comportamiento." and "Commits en unidades revisables, sin push hasta que yo lo
+  pida."
+- **S11** (verbatim, L1) "dónde viven hoy los errores (errors.utils.ts, notifyApiError,
+  kyHttp.client.ts)" / "qué hooks no tienen onError" / "qué existe de billing (src/features/billling,
+  payment.d.ts, plan.d.ts, sidebar)" / "rutas públicas actuales (solo /login) y dónde entran las
+  pantallas de reset" / "alias de tsconfig y decisión sobre la carpeta billling vs billing" — the
+  inventory below answers each point before any source edit.
+
+## Contract notes (source of truth)
+
+1. `password-reset-code.md` §3: public endpoints, 6-digit code `^\d{6}$`, 30 min TTL, single use,
+   5 attempts, neutral response. Confirm failures and same-password return 422 `validation_error`
+   with `error.message` set and `details: []`. 429 from slowapi. §8 gives the screen rules.
+2. `quota-and-feature-gates.md` §3-§5: 403 `plan_required_error` (`details` may hold
+   `{field: "plan_type", message: "actual: free, requerido: pro"}`, or `details: []` with message
+   `"Esta funcionalidad requiere un plan superior"`); 409 `quota_exceeded_error` with
+   `details: []`; feature matrix FREE/PRO/ENTERPRISE; quotas `animals` 50/100/-1, `users` 2/10/-1;
+   no quota headers and no new plan/limits endpoints (existing `GET /auth/users/me/tenant` carries
+   `plan`, `features`, `quotas`). §8 lists the frontend steps.
+3. `billing-subscriptions.md` §2: `PUT /billing/subscriptions/plan` (OWNER), `POST
+   /billing/subscriptions` (OWNER), `GET /billing/subscriptions` (any role), `GET
+   /billing/subscriptions/{id}` (any role), `POST /billing/subscriptions/{id}/cancel` (OWNER),
+   `POST /billing/subscriptions/{id}/payment-method` (OWNER), `GET /billing/payments` (ADMIN,
+   cursor page), `/webhooks` CRUD (ADMIN). `SubscriptionSchema` fields: `id, tenant_id, plan_id,
+   status, current_period_start, current_period_end, trial_end, canceled_at, billing_date,
+   gateway_card_id, gateway_subscription_id`. `PlanChangeResponseSchema`: `{subscription,
+   checkout_url, quota_warnings[{resource, current_usage, limit}]}`. `PaymentSchema`:
+   `id, status, amount, currency, description, payment_method, paid_at, created_at`.
+4. `subscription-lifecycle.md` §2-§3: gates accept `trial` until `trial_end` and `active` until
+   `current_period_end`; `pending`, `past_due`, `paused`, `canceled`, `expired` do not. Upgrades are
+   payment-governed (PUT returns `checkout_url`), downgrades are calendar-governed (applied at
+   `current_period_end`, PUT returns `checkout_url: null` + `quota_warnings`), cancel is immediate.
+   Nightly batches run 03:00/04:00/04:30 UTC.
+5. §3.7 gaps: cancel does not clear a scheduled downgrade; `POST /billing/subscriptions` does not set
+   `plan_id`; pending/scheduled fields are not exposed.
+
+## Inventory findings (read-only, base commit `1f88c12`)
+
+- **Errors**: `src/features/shared/utils/errors.utils.ts` — `getApiErrorMessage` (:18) returns the
+  backend message only when `success === false` and `details` is empty (:20-24), so the 403
+  `plan_required_error` with its `plan_type` detail is currently suppressed; `notifyApiError` (:37)
+  toasts only a truthy message. `code` is never read. `kyHttp.client.ts` (:20-47) wraps any error
+  into `StandardErrorResponseSchema` (unknown code `UNKNOWN_ERROR`, hardcoded Spanish fallback on
+  unparsable bodies); 401 refresh/retry lives at :62-146. `ErrorPayloadSchema.code` is `string`.
+  No global mutation `onError` (`reactQuery.lib.ts` sets only query defaults). Two divergent
+  handlers: `downloadReport.hook.ts:30-34` (inline, does not suppress) and `protocolsModal.tsx:56`
+  (`toast.error(err.error?.message!)` bypassing the helper).
+- **Hooks without `onError`** (mutations only; queries have none by convention): `useAnimal` update
+  (`cattle/hooks/animal/animal.hook.ts:26`), `animalProtocol` update and delete
+  (`animalProtocol.hook.ts:22,33`), `animalType` create and update (`animalType.hook.ts:13,20`),
+  `useSupply` update (`finance/hooks/supply/supply.hook.ts:25`). All other mutations already call
+  `notifyApiError`.
+- **Billing today**: `src/features/billling/` (triple-l typo) holds only
+  `schemas/output/plan.d.ts`, imported relatively by `auth/schemas/output/user.d.ts:1` and used by
+  `layers/layout/components/sidebar/index.tsx:39` (`plan_type === "free"`). `plan.d.ts` references an
+  undefined `UUID` type. `finance/schemas/output/payment.d.ts` is type-only with zero importers.
+  `sideBarPromo.tsx:4-18` renders a dead "Suscribirse" button with no handler. No service, hook,
+  route, or alias exists for billing. Decision: rename to `src/features/billing/`, update the one
+  relative import, add `@billing/*` to `tsconfig.app.json` and `vite.config.ts` (matches the ten
+  existing aliases).
+- **Routing**: `src/features/router.tsx:17-47`; public branch is `<GuestedRoute>` containing only
+  `login` (`auth/routers/public.router.tsx:7-12`). Reset screens enter there as `forgot-password`
+  and `reset-password`. `ProtectedRoute` redirects role failures to an undefined `/unauthorized`;
+  post-login always lands on `/` (`auth.hook.ts:19-22` ignores `state.from`).
+- **Aliases/config**: `@components, @hooks, @lib, @utils, @assets, @auth, @analytics, @cattle,
+  @finance, @reports, @shared` in both configs; no `@billing`. `VITE_API_URL` is read at
+  `kyHttp.client.ts:15`; the `.env` file exists but was not read (safety policy), so the local API
+  URL is confirmed at manual-test time. Forms: react-hook-form + zod via `useFormHook`; toasts via
+  sonner (`useToast`); cursor pagination components exist in `features/shared`.
+- **Reported contract mismatches** (before inventing behavior):
+  1. `POST /billing/subscriptions` requires `card_token_id` from MercadoPago.js CardForm, but no
+     MercadoPago public key is documented in the frontend repo or the contract docs. Proposal:
+     read `VITE_MP_PUBLIC_KEY`; when absent, disable activation with an explicit "pago no
+     configurado" state and report it. No fake tokenization.
+  2. No plan catalog endpoint exists: the tenant payload exposes only the current plan
+     (`plan_type`, `price_monthly`, `price_yearly`, `features`, `quotas`). Proposal: show plan types
+     (`free | pro | enterprise`) without prices; never invent prices or feature tables.
+  3. Gap 2 interacts with expired tenants: `POST /billing/subscriptions` would charge without
+     updating `plan_id`. Proposal: activation is offered only for `trial` (same plan) and `canceled`
+     (same plan, `plan_id` preserved); `expired` shows a blocking notice citing the gap, no switch.
+
+## Tasks
+
+### F1 — Foundations (403/409 + subscription/plan state)
+
+- **T1** S2 — Error layer: add an `ApiErrorCode` union and guards (`isPlanRequiredError`,
+  `isQuotaExceededError`, `isFieldValidationError`); change `getApiErrorMessage` so `details` only
+  suppresses `validation_error`; keep fallback behavior; update `tests/errors.utils.test.ts` with
+  the new rule. · Route: inline · Commit: pending
+- **T2** S1,S11 — Billing foundation: rename `src/features/billling` to `src/features/billing`,
+  update `auth/schemas/output/user.d.ts`, add `@billing/*` to `tsconfig.app.json` and
+  `vite.config.ts`, fix `plan.d.ts` (`UUID`, parameterized arrays). · Route: inline · Commit: pending
+- **T3** S3,S7 — Subscription read layer: `subscription.d.ts`, `planChange.d.ts`, `payment.d.ts`
+  under `features/billing/schemas/output`, service (`GET /billing/subscriptions`,
+  `GET /billing/subscriptions/{id}`), query keys, `useSubscriptions`/`useSubscription`, and a
+  derived `useSubscriptionState` (status, plan_type, entitled, owner/admin flags). · Route: inline ·
+  Commit: pending
+- **T4** S3 — Gate state helpers over the tenant payload (`plan_type`, `features`, `quotas`)
+  combined with subscription state, with tests for entitlement per status (trial/active true;
+  pending/past_due/paused/canceled/expired false). · Route: inline · Commit: pending
+
+### F2 — Password reset
+
+- **T5** S4 — Auth constants, request/confirm schemas, service, `useRequestPasswordReset` and
+  `useConfirmPasswordReset`; map 422 confirm `message`, 429 and field details. · Route: inline ·
+  Commit: pending
+- **T6** S4 — Public screens `/forgot-password` and `/reset-password` under `<GuestedRoute>`, link
+  from login, neutral message, `inputMode="numeric"` code kept as a string, password + confirmation
+  (8-50), resend action with invalidation note, 5-attempt note, no pre-submit on Enter from the code
+  field, clear query cache and redirect to `/login` on success. · Route: inline · Commit: pending
+- **T7** S4 — Tests: code/password validation, 422 message surfacing, 429 handling, field details
+  mapping. · Route: inline · Commit: pending
+
+### F3 — Billing
+
+- **T8** S5,S6 — Activation: `POST /billing/subscriptions {plan_type, card_token_id}` with
+  MercadoPago.js CardForm (`VITE_MP_PUBLIC_KEY`); trial→active and canceled→reactivate on the same
+  plan only; block plan switching through POST (gap 2); `expired` shows the gap notice. · Route:
+  inline · Commit: pending
+- **T9** S5,S6,S7 — Plan change: `PUT /billing/subscriptions/plan {plan_type}` OWNER-only; upgrade
+  redirects to `checkout_url`; downgrade renders `quota_warnings`; same plan is a no-op; refetch
+  after return; no pending/scheduled rendering. · Route: inline · Commit: pending
+- **T10** S5 — Cancel: `POST /billing/subscriptions/{id}/cancel` OWNER-only with a confirmation
+  stating immediate gate loss; idempotent 200; refetch. · Route: inline · Commit: pending
+- **T11** S5 — Payment method: `POST /billing/subscriptions/{id}/payment-method {card_token_id}`
+  OWNER-only via CardForm. · Route: inline · Commit: pending
+- **T12** S5 — Payments: `GET /billing/payments` cursor pagination, ADMIN+ route, split
+  `payment_method` on `|`. · Route: inline · Commit: pending
+- **T13** S5 — (optional, deferrable) Webhooks CRUD `/webhooks` ADMIN+; `204` delete;
+  `WebhookUpdate` omits `url` to preserve it; plain `detail` 403 shape. · Route: inline · Commit:
+  pending
+
+### F4 — Gate and quota UX
+
+- **T14** S2,S8 — Central 403/409 handling: `plan_required_error` → upgrade wall (never the form
+  mapper); `quota_exceeded_error` → toast with message plus upgrade path; add the missing
+  `onError` to the five mutation hooks listed in the inventory; align `downloadReport` and
+  `protocolsModal` with the shared helper. · Route: inline · Commit: pending
+- **T15** S3,S8 — Gate-driven UI: list/detail 403 → explained empty state (not an empty list);
+  sidebar promo wired to billing; quota usage from the tenant payload. · Route: inline · Commit:
+  pending
+- **T16** S8 — Render `quota_warnings` (`resource`, `current_usage`, `limit`) from plan-change
+  responses. · Route: inline · Commit: pending
+
+### F5 — Verification
+
+- **T17** S9 — Run `npm run build`, `npm run lint`, `npm run test`; fix failures within limits;
+  record counts. · Route: inline · Commit: pending
+- **T18** S9 — Manual browser verification against the local API (reset request/confirm, gates
+  403/409, billing reads and plan change; activation only if `VITE_MP_PUBLIC_KEY` is provided);
+  record evidence. · Route: inline · Commit: pending
+- **T19** S10 — Contract mismatches reported before inventing behavior (MP public key, plan
+  catalog, expired reactivation). · Route: inline · Commit: n/a · DONE (L2)
+
+## Log
+
+- **L1** (verbatim, 2026-12-19) "Vamos a implementar en el frontend los contratos backend que
+  faltan.
+
+  Repo: /home/franco/DEV/projects/el-rodeo/el-rodeo-web
+  Fuente de verdad (solo lectura, repo hermano):
+  /home/franco/DEV/projects/el-rodeo/el-rodeo-api/fronend_doc/
+
+  Leé primero, en este orden:
+  1. fronend_doc/README.md (qué exige cada documento de contrato)
+  2. fronend_doc/migration-status.md (estado y filas post-Phase-8)
+  3. fronend_doc/contracts/password-reset-code.md
+  4. fronend_doc/contracts/quota-and-feature-gates.md
+  5. fronend_doc/contracts/billing-subscriptions.md
+  6. fronend_doc/contracts/subscription-lifecycle.md
+  7. En este repo: odd/tasks/frontend-contract-migration-phase8.md (contexto y estilo ODD)
+
+  Antes de escribir código, hacé un inventario read-only y proponeme el plan:
+  - dónde viven hoy los errores (errors.utils.ts, notifyApiError, kyHttp.client.ts);
+  - qué hooks no tienen onError;
+  - qué existe de billing (src/features/billling, payment.d.ts, plan.d.ts, sidebar);
+  - rutas públicas actuales (solo /login) y dónde entran las pantallas de reset;
+  - alias de tsconfig y decisión sobre la carpeta billling vs billing.
+
+  Después creá un documento ODD en odd/tasks/ con specs S# citando los documentos de la API,
+  tareas T# y log, y dividí el trabajo en este orden:
+  F1 fundaciones (403/409 + estado de suscripción/plan);
+  F2 password reset;
+  F3 billing (suscripción, activación, upgrade/downgrade, cancelación, pagos, webhooks opcional);
+  F4 UX de gates y cuotas;
+  F5 verificación (build, lint, tests y prueba manual contra la API local).
+
+  Restricciones:
+  - No modifiques el backend ni los documentos de fronend_doc.
+  - No construyas UI para pending_plan_id/scheduled_plan_id: no están expuestos (ver sección 3.7
+    del doc de lifecycle).
+  - No uses POST /billing/subscriptions para cambiar de plan mientras siga el gap del backend (no
+    actualiza plan_id); los upgrades de una suscripción activa van por PUT
+    /billing/subscriptions/plan.
+  - Si un contrato no coincide con el código o una respuesta real, reportalo antes de inventar
+    comportamiento.
+  - Verificá con los comandos del repo (npm run build / lint / test) y con el navegador contra la
+    API local.
+  - Commits en unidades revisables, sin push hasta que yo lo pida."
+- **L2** (2026-12-19) Evidence: backend docs read in full (`README.md`, `migration-status.md`,
+  four contracts) and repo inventory completed read-only at `1f88c12`. Three contract mismatches
+  reported before coding: no MercadoPago public key documented for CardForm (`card_token_id`),
+  no plan catalog endpoint (only current plan in tenant payload), and gap 2 blocks expired-tenant
+  reactivation to a different plan. Branch `feat/post-phase8-contracts` created; no source edits
+  yet. Feature document created with 19 tasks across F1-F5.
