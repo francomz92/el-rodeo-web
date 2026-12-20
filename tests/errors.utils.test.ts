@@ -81,6 +81,15 @@ describe("getApiErrorMessage", () => {
 
         expect(getApiErrorMessage(error)).toBe("Cuota 'animals' excedida: 50 en uso, límite 50");
     });
+
+    it("surfaces a 403 plan_required_error that carries no details", () => {
+        const error = structuralError({
+            code: "plan_required_error",
+            message: "Esta funcionalidad requiere un plan superior",
+        });
+
+        expect(getApiErrorMessage(error)).toBe("Esta funcionalidad requiere un plan superior");
+    });
 });
 
 describe("error guards", () => {
@@ -136,6 +145,19 @@ describe("notifyApiError", () => {
 
         expect(notifier.error).toHaveBeenCalledTimes(1);
         expect(notifier.error).toHaveBeenCalledWith("Esta funcionalidad requiere el plan PRO");
+    });
+
+    it("toasts the message of a 409 quota_exceeded_error exactly once", () => {
+        const notifier = { error: vi.fn() };
+        const error = structuralError({
+            code: "quota_exceeded_error",
+            message: "Cuota 'animals' excedida: 50 en uso, límite 50",
+        });
+
+        notifyApiError(notifier, error);
+
+        expect(notifier.error).toHaveBeenCalledTimes(1);
+        expect(notifier.error).toHaveBeenCalledWith("Cuota 'animals' excedida: 50 en uso, límite 50");
     });
 
     it("toasts the fallback when there is no toastable message", () => {

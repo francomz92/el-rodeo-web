@@ -97,6 +97,42 @@ describe("isSubscriptionEntitled", () => {
         expect(isSubscriptionEntitled(null, now)).toBe(false);
         expect(isSubscriptionEntitled(undefined, now)).toBe(false);
     });
+
+    it("treats the exact period boundary as still entitled and one millisecond past as denied", () => {
+        const atBoundary = subscription({ current_period_end: now.toISOString() });
+        const oneMsPast = subscription({ current_period_end: new Date(now.getTime() - 1).toISOString() });
+
+        expect(isSubscriptionEntitled(atBoundary, now)).toBe(true);
+        expect(isSubscriptionEntitled(oneMsPast, now)).toBe(false);
+    });
+
+    it("uses trial_end for trial boundaries", () => {
+        const atBoundary = subscription({ status: "trial", current_period_end: null, trial_end: now.toISOString() });
+        const oneMsPast = subscription({
+            status: "trial",
+            current_period_end: null,
+            trial_end: new Date(now.getTime() - 1).toISOString(),
+        });
+
+        expect(isSubscriptionEntitled(atBoundary, now)).toBe(true);
+        expect(isSubscriptionEntitled(oneMsPast, now)).toBe(false);
+    });
+
+    it("denies a trial whose trial_end is null but whose period has ended", () => {
+        const futurePeriod = subscription({
+            status: "trial",
+            trial_end: null,
+            current_period_end: "2026-12-25T00:00:00Z",
+        });
+        const pastPeriod = subscription({
+            status: "trial",
+            trial_end: null,
+            current_period_end: "2026-12-18T00:00:00Z",
+        });
+
+        expect(isSubscriptionEntitled(futurePeriod, now)).toBe(true);
+        expect(isSubscriptionEntitled(pastPeriod, now)).toBe(false);
+    });
 });
 
 describe("plan gate helpers", () => {
@@ -118,6 +154,7 @@ describe("plan gate helpers", () => {
         expect(isFeatureEntitled(plan(), subscription(), "reports.read", now)).toBe(false);
         expect(isFeatureEntitled(plan(), subscription({ status: "expired" }), "market.write", now)).toBe(false);
         expect(isFeatureEntitled(plan(), null, "market.write", now)).toBe(false);
+        expect(isFeatureEntitled(null, subscription(), "market.write", now)).toBe(false);
     });
 });
 
@@ -149,5 +186,6 @@ describe("selectCurrentSubscription", () => {
         const newer = subscription({ id: "newer", status: "canceled", current_period_start: "2026-06-01T00:00:00Z" });
 
         expect(selectCurrentSubscription([older, newer], now)?.id).toBe("newer");
+        expect(selectCurrentSubscription([newer, older], now)?.id).toBe("newer");
     });
 });
