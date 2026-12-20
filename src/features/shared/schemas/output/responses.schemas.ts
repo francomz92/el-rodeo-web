@@ -9,6 +9,7 @@ export const API_ERROR_CODES = {
     planChange: "plan_change_error",
     paymentGateway: "payment_gateway_error",
     unauthorized: "unauthorized_error",
+    rateLimit: "rate_limit_exceeded_error",
     expiredSession: "EXPIRED_SESSION",
     unknown: "UNKNOWN_ERROR",
 } as const
