@@ -273,3 +273,9 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   independence). Checks after fixes: `tsc -b` ok, `npm run test` 83 passed, `npm run lint` 0
   errors. Slice boundary: 965 authored lines across 7 commits (past the ~400-line guidance); kept
   as local reviewable slices, no push.
+- **L5** (2026-12-19) Native review attempt for the F1 slice: `inspect` stopped with
+  `managed_assets_outdated` (no lineage created). Ran the offered `gentle-ai sync --agent pi`
+  (no changes; assets already current), then the global RDD switch read `off`, so `assess`
+  skipped native assessment (`rdd-off-assessment-skipped`) and no review is due. Recorded the
+  backend 429 envelope detail: code `rate_limit_exceeded_error` with `details[field=rate_limit]`
+  (`rate_limit_errors.py`), added to `API_ERROR_CODES` as `rateLimit`.
