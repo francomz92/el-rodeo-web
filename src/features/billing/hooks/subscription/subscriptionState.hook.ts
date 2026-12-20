@@ -23,6 +23,7 @@ export const useSubscriptionState = () => {
     return {
         subscriptions,
         subscription,
+        status: subscription?.status ?? null,
         isEntitled: isSubscriptionEntitled(subscription),
         isExpired: subscription ? isSubscriptionExpired(subscription) : false,
         isPending,
