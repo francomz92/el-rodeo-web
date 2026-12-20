@@ -137,18 +137,18 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 - **T1** S2 — Error layer: add an `ApiErrorCode` union and guards (`isPlanRequiredError`,
   `isQuotaExceededError`, `isFieldValidationError`); change `getApiErrorMessage` so `details` only
   suppresses `validation_error`; keep fallback behavior; update `tests/errors.utils.test.ts` with
-  the new rule. · Route: inline · Commit: pending
+  the new rule. · Route: inline · Commit: f303ee3 · DONE (L3)
 - **T2** S1,S11 — Billing foundation: rename `src/features/billling` to `src/features/billing`,
   update `auth/schemas/output/user.d.ts`, add `@billing/*` to `tsconfig.app.json` and
-  `vite.config.ts`, fix `plan.d.ts` (`UUID`, parameterized arrays). · Route: inline · Commit: pending
+  `vite.config.ts`, fix `plan.d.ts` (`UUID`, parameterized arrays). · Route: inline · Commit: ffa8adc · DONE (L3)
 - **T3** S3,S7 — Subscription read layer: `subscription.d.ts`, `planChange.d.ts`, `payment.d.ts`
   under `features/billing/schemas/output`, service (`GET /billing/subscriptions`,
   `GET /billing/subscriptions/{id}`), query keys, `useSubscriptions`/`useSubscription`, and a
   derived `useSubscriptionState` (status, plan_type, entitled, owner/admin flags). · Route: inline ·
-  Commit: pending
+  Commit: 5ee77fd · DONE (L3)
 - **T4** S3 — Gate state helpers over the tenant payload (`plan_type`, `features`, `quotas`)
   combined with subscription state, with tests for entitlement per status (trial/active true;
-  pending/past_due/paused/canceled/expired false). · Route: inline · Commit: pending
+  pending/past_due/paused/canceled/expired false). · Route: inline · Commit: 5ee77fd · DONE (L3)
 
 ### F2 — Password reset
 
@@ -254,3 +254,13 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   no plan catalog endpoint (only current plan in tenant payload), and gap 2 blocks expired-tenant
   reactivation to a different plan. Branch `feat/post-phase8-contracts` created; no source edits
   yet. Feature document created with 19 tasks across F1-F5.
+- **L3** (2026-12-19) F1 complete (T1-T4): `f303ee3` error layer (403/409 details no longer
+  suppress the message; guards + tests), `ffa8adc` `billling`->`billing` rename + `@billing`
+  alias + nullable `plan` + typed `MoneyVO`/features/quotas, `5ee77fd` subscription read layer,
+  gate helpers and 17 tests. Checks: `tsc -b` ok, `npm run test` 78 passed, `npm run lint` 0
+  errors (pre-existing warnings only). Slice boundary recorded: 833 authored lines across 4
+  commits, past the ~400-line guidance; kept as 4 reviewable local slices, no push. Contract
+  alignment checked against backend source: entitlement mirrors `is_feature_entitled` and
+  `is_expired`; `plan` is nullable; `MoneyVO` typed `{amount: number, currency: string}` pending
+  confirmation at manual test. `.env` access is blocked by the harness; the user was asked to
+  add `VITE_MP_PUBLIC_KEY=` (blank) and will be reminded at T8.
