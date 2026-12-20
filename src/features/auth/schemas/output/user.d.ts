@@ -1,4 +1,4 @@
-import type { PlanResponseSchema } from "../../../billling/schemas/output/plan";
+import type { PlanResponseSchema } from "@billing/schemas/output/plan";
 
 export type UserMeResponseSchema = {
     id: string;
@@ -52,5 +52,5 @@ export type UserMeTenantResponseSchema = {
     slug: string;
     created_at: string;
     updated_at: string;
-    plan: PlanResponseSchema;
+    plan: PlanResponseSchema | null;
 };

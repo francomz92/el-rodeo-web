@@ -23,6 +23,7 @@ export default defineConfig({
             "@analytics": resolve(__dirname, "./src/features/analytics"),
             "@cattle": resolve(__dirname, "./src/features/cattle"),
             "@finance": resolve(__dirname, "./src/features/finance"),
+            "@billing": resolve(__dirname, "./src/features/billing"),
             "@reports": resolve(__dirname, "./src/features/reports"),
         }
     },
