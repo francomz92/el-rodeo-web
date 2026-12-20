@@ -1,11 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { getApiErrorMessage, notifyApiError } from "../src/features/shared/utils/errors.utils";
+import {
+    getApiErrorMessage,
+    isFieldValidationError,
+    isPlanRequiredError,
+    isQuotaExceededError,
+    notifyApiError,
+} from "../src/features/shared/utils/errors.utils";
 
 const structuralError = (overrides: Record<string, unknown> = {}) => ({
     success: false,
     error: {
-        code: "VALIDATION_ERROR",
+        code: "validation_error",
         message: "No se pudo completar la operación",
         details: [],
         ...overrides,
@@ -56,6 +62,47 @@ describe("getApiErrorMessage", () => {
 
         expect(getApiErrorMessage(error)).toBe("Boom");
     });
+
+    it("surfaces a 403 plan_required_error that carries plan details", () => {
+        const error = structuralError({
+            code: "plan_required_error",
+            message: "Esta funcionalidad requiere el plan PRO",
+            details: [{ field: "plan_type", message: "actual: free, requerido: pro" }],
+        });
+
+        expect(getApiErrorMessage(error)).toBe("Esta funcionalidad requiere el plan PRO");
+    });
+
+    it("surfaces a 409 quota_exceeded_error", () => {
+        const error = structuralError({
+            code: "quota_exceeded_error",
+            message: "Cuota 'animals' excedida: 50 en uso, límite 50",
+        });
+
+        expect(getApiErrorMessage(error)).toBe("Cuota 'animals' excedida: 50 en uso, límite 50");
+    });
+});
+
+describe("error guards", () => {
+    it("recognizes a 403 plan_required_error", () => {
+        expect(isPlanRequiredError({ success: false, error: { code: "plan_required_error" } })).toBe(true);
+        expect(isPlanRequiredError({ success: false, error: { code: "quota_exceeded_error" } })).toBe(false);
+        expect(isPlanRequiredError({ success: true })).toBe(false);
+    });
+
+    it("recognizes a 409 quota_exceeded_error", () => {
+        expect(isQuotaExceededError({ success: false, error: { code: "quota_exceeded_error" } })).toBe(true);
+        expect(isQuotaExceededError({ success: false, error: { code: "plan_required_error" } })).toBe(false);
+        expect(isQuotaExceededError(undefined)).toBe(false);
+    });
+
+    it("recognizes field-level validation errors only when details are present", () => {
+        const withDetails = structuralError({ details: [{ field: "email", message: "Requerido" }] });
+
+        expect(isFieldValidationError(withDetails)).toBe(true);
+        expect(isFieldValidationError(structuralError())).toBe(false);
+        expect(isFieldValidationError(structuralError({ code: "plan_required_error", details: [{ field: "plan_type" }] }))).toBe(false);
+    });
 });
 
 describe("notifyApiError", () => {
@@ -75,6 +122,20 @@ describe("notifyApiError", () => {
         notifyApiError(notifier, error);
 
         expect(notifier.error).not.toHaveBeenCalled();
+    });
+
+    it("toasts the message of a 403 plan_required_error even with details", () => {
+        const notifier = { error: vi.fn() };
+        const error = structuralError({
+            code: "plan_required_error",
+            message: "Esta funcionalidad requiere el plan PRO",
+            details: [{ field: "plan_type", message: "actual: free, requerido: pro" }],
+        });
+
+        notifyApiError(notifier, error);
+
+        expect(notifier.error).toHaveBeenCalledTimes(1);
+        expect(notifier.error).toHaveBeenCalledWith("Esta funcionalidad requiere el plan PRO");
     });
 
     it("toasts the fallback when there is no toastable message", () => {
