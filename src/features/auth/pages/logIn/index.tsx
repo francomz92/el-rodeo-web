@@ -3,6 +3,7 @@ import { Button } from "@components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@components/ui/field";
 import { Input } from "@components/ui/input";
 import { useFormHook } from "@hooks/index";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "../../hooks/auth";
 import { LogInValidationSchema, type LoginType } from "../../schemas/input/authentication.schemas";
@@ -43,9 +44,9 @@ const Login: React.FC = () => {
                     <Field>
                         <div className="flex items-center justify-between">
                             <FieldLabel htmlFor="signin-password">Contraseña</FieldLabel>
-                            <a href="#" className="text-muted-foreground text-sm underline-offset-4 hover:text-primary hover:underline">
+                            <Link to="/forgot-password" className="text-muted-foreground text-sm underline-offset-4 hover:text-primary hover:underline">
                                 Olvidaste tu contraseña?
-                            </a>
+                            </Link>
                         </div>
                         <Input
                             id="signin-password"
