@@ -144,7 +144,12 @@ describe("notifyApiError", () => {
         notifyApiError(notifier, error);
 
         expect(notifier.error).toHaveBeenCalledTimes(1);
-        expect(notifier.error).toHaveBeenCalledWith("Esta funcionalidad requiere el plan PRO");
+        expect(notifier.error).toHaveBeenCalledWith(
+            "Esta funcionalidad requiere el plan PRO",
+            expect.objectContaining({
+                action: expect.objectContaining({ label: "Mejorar plan" }),
+            }),
+        );
     });
 
     it("toasts the message of a 409 quota_exceeded_error exactly once", () => {
@@ -157,7 +162,12 @@ describe("notifyApiError", () => {
         notifyApiError(notifier, error);
 
         expect(notifier.error).toHaveBeenCalledTimes(1);
-        expect(notifier.error).toHaveBeenCalledWith("Cuota 'animals' excedida: 50 en uso, límite 50");
+        expect(notifier.error).toHaveBeenCalledWith(
+            "Cuota 'animals' excedida: 50 en uso, límite 50",
+            expect.objectContaining({
+                action: expect.objectContaining({ label: "Ver planes" }),
+            }),
+        );
     });
 
     it("toasts the fallback when there is no toastable message", () => {
