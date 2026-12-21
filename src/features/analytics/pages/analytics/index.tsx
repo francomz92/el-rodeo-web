@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@components/ui/button";
+import { PlanGateEmptyState } from "@components/index";
+import { useProfile } from "@auth/hooks/profile";
+import { selectPlanRequiredError } from "@shared/utils/errors.utils";
 import useInventorySummary from "@analytics/hooks/inventory/inventorySummary.hook";
 import useSalesSummary from "@analytics/hooks/sales/salesSummary.hook";
 import { resolveGranularity, selectSalesSeries } from "@analytics/utils/granularity";
@@ -20,15 +23,22 @@ type PeriodLike = {
 };
 
 const AnalyticsPage: React.FC = () => {
-    const { inventorySummary, isPending: inventoryIsPending, isError: inventoryIsError } =
-        useInventorySummary();
+    const { userTenant } = useProfile();
+    const {
+        inventorySummary,
+        isPending: inventoryIsPending,
+        isError: inventoryIsError,
+        error: inventoryError,
+    } = useInventorySummary();
     const {
         salesSummary,
         isPending: salesIsPending,
         isError: salesIsError,
+        error: salesError,
         queryParams,
         setQueryParams,
     } = useSalesSummary();
+    const gateError = selectPlanRequiredError(inventoryError, salesError);
 
     const [chartType, setChartType] = useState<SalesChartType>("line");
 
@@ -63,58 +73,69 @@ const AnalyticsPage: React.FC = () => {
         <section aria-label="Analíticas" className="flex flex-col gap-6 sm:gap-8">
             <AnalyticsFilter queryParams={queryParams} setQueryParams={setQueryParams} />
 
-            <KpiCards total={salesSummary?.data.total} />
+            {gateError ? (
+                <PlanGateEmptyState
+                    error={gateError}
+                    featureName="Analíticas"
+                    featureKey="reports.read"
+                    plan={userTenant?.plan}
+                />
+            ) : (
+                <>
+                    <KpiCards total={salesSummary?.data.total} />
 
-            <div className="flex w-full justify-center">
-                <div
-                    className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1"
-                    role="group"
-                    aria-label="Tipo de gráfico de ventas"
-                >
-                    <Button
-                        type="button"
-                        variant={chartType === "line" ? "default" : "ghost"}
-                        size="sm"
-                        aria-pressed={chartType === "line"}
-                        onClick={() => setChartType("line")}
-                        className="hover:cursor-pointer"
-                    >
-                        Líneas
-                    </Button>
-                    <Button
-                        type="button"
-                        variant={chartType === "bar" ? "default" : "ghost"}
-                        size="sm"
-                        aria-pressed={chartType === "bar"}
-                        onClick={() => setChartType("bar")}
-                        disabled={!Boolean(points.length)}
-                        className="hover:cursor-pointer"
-                    >
-                        Barras
-                    </Button>
-                </div>
-            </div>
+                    <div className="flex w-full justify-center">
+                        <div
+                            className="inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1"
+                            role="group"
+                            aria-label="Tipo de gráfico de ventas"
+                        >
+                            <Button
+                                type="button"
+                                variant={chartType === "line" ? "default" : "ghost"}
+                                size="sm"
+                                aria-pressed={chartType === "line"}
+                                onClick={() => setChartType("line")}
+                                className="hover:cursor-pointer"
+                            >
+                                Líneas
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={chartType === "bar" ? "default" : "ghost"}
+                                size="sm"
+                                aria-pressed={chartType === "bar"}
+                                onClick={() => setChartType("bar")}
+                                disabled={!Boolean(points.length)}
+                                className="hover:cursor-pointer"
+                            >
+                                Barras
+                            </Button>
+                        </div>
+                    </div>
 
-            <div className="grid gap-6 lg:grid-cols-5">
-                <div className="lg:col-span-2">
-                    <InventoryDoughnut
-                        data={inventorySummary?.data}
-                        isPending={inventoryIsPending}
-                        isError={inventoryIsError}
-                        generatedAt={inventorySummary?.generated_at ?? undefined}
-                    />
-                </div>
-                <div className="lg:col-span-3">
-                    <SalesTrend
-                        points={points}
-                        chartType={chartType}
-                        isPending={salesIsPending}
-                        isError={salesIsError}
-                        generatedAt={salesSummary?.generated_at ?? undefined}
-                        granularityLabel={granularityLabel}
-                    />
-                </div>
-            </div>
+                    <div className="grid gap-6 lg:grid-cols-5">
+                        <div className="lg:col-span-2">
+                            <InventoryDoughnut
+                                data={inventorySummary?.data}
+                                isPending={inventoryIsPending}
+                                isError={inventoryIsError}
+                                generatedAt={inventorySummary?.generated_at ?? undefined}
+                            />
+                        </div>
+                        <div className="lg:col-span-3">
+                            <SalesTrend
+                                points={points}
+                                chartType={chartType}
+                                isPending={salesIsPending}
+                                isError={salesIsError}
+                                generatedAt={salesSummary?.generated_at ?? undefined}
+                                granularityLabel={granularityLabel}
+                            />
+                        </div>
+                    </div>
+                </>
+            )}
         </section>
     );
 };

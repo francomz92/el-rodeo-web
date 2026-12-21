@@ -15,6 +15,7 @@ const useSupplyList = () => {
         data: supplyPage,
         isPending,
         isError,
+        error,
     } = useQuery({
         queryKey: supplyQueryKeys.list(queryParams),
         queryFn: () => supplyAPI.getList({ ...queryParams, limit: SUPPLIES_FETCH_LIMIT }),
@@ -29,6 +30,7 @@ const useSupplyList = () => {
         total: supplyPage?.total,
         isPending,
         isError,
+        error,
         queryParams,
         setQueryParams,
     }

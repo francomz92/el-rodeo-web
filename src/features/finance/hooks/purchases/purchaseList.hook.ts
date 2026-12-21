@@ -13,6 +13,7 @@ const usePurchaseList = () => {
         data: purchasePage,
         isPending,
         isError,
+        error,
     } = useQuery({
         queryKey: purchaseQueryKeys.list(queryParams),
         queryFn: () => purchaseAPI.getList(queryParams),
@@ -27,6 +28,7 @@ const usePurchaseList = () => {
         total: purchasePage?.total,
         isPending,
         isError,
+        error,
         queryParams,
         setQueryParams,
     }

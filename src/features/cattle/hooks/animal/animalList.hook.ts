@@ -14,6 +14,7 @@ const useAnimalList = () => {
         isPending,
         isSuccess,
         isError,
+        error,
     } = useQuery({
         queryKey: animalQueryKeys.list(queryParams),
         queryFn: () => animalAPI.getList(queryParams),
@@ -25,6 +26,7 @@ const useAnimalList = () => {
         isLoading: isPending,
         isSuccess,
         isError,
+        error,
         queryParams,
         setQueryParams,
     }

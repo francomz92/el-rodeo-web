@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { RecordsCounter, FilterSelect, SearchInput, WaveSpinner } from "@components/index";
+import { RecordsCounter, FilterSelect, PlanGateEmptyState, SearchInput, WaveSpinner } from "@components/index";
 import { Button } from "@components/ui/button";
 import { useDebounce } from "@hooks/index";
 import { useProfile } from "@auth/hooks/profile";
@@ -11,6 +11,7 @@ import { useSupply, useSupplyList } from "@finance/hooks/supply";
 import type { SupplyResponseSchema } from "@finance/schemas/output/supply";
 import { useSupplyTypeParams } from "@finance/hooks/supplyType";
 import { UNIT_OF_MEASUREMENT } from "@finance/constants";
+import { selectPlanRequiredError } from "@shared/utils/errors.utils";
 
 const Modal = {
     DETAILS: "details",
@@ -19,10 +20,11 @@ const Modal = {
 type ModalType = typeof Modal.DETAILS | typeof Modal.CREATE
 
 const Supplies: React.FC = () => {
-    const { user } = useProfile()
-    const { supplyList, queryParams, setQueryParams, isError, isPending, total } = useSupplyList();
+    const { user, userTenant } = useProfile()
+    const { supplyList, queryParams, setQueryParams, isError, isPending, total, error: supplyListError } = useSupplyList();
     const { delete: deleteSupply, isDeleting } = useSupply();
-    const { supplyTypeParams, isPending: typesIsPending } = useSupplyTypeParams()
+    const { supplyTypeParams, isPending: typesIsPending, error: supplyTypeParamsError } = useSupplyTypeParams()
+    const gateError = selectPlanRequiredError(supplyListError, supplyTypeParamsError)
     const [nameSearched, setNameSearched] = useState<string | undefined>(undefined)
     const [supplyTypes, setSupplyTypes] = useState<Record<string, string>>({})
     // Modales statues
@@ -100,6 +102,19 @@ const Supplies: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
+                                {/* 403 de plan: muro de upgrade con contexto */}
+                                {!isPending && !typesIsPending && gateError && (
+                                    <tr>
+                                        <td colSpan={6} className="px-4 py-10">
+                                            <PlanGateEmptyState
+                                                error={gateError}
+                                                featureName="Insumos"
+                                                featureKey="finance.read"
+                                                plan={userTenant?.plan}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
                                 {/* Cargando: esqueletos por fila */}
                                 {(isPending || typesIsPending) && (
                                     <>
@@ -114,7 +129,7 @@ const Supplies: React.FC = () => {
                                     </>
                                 )}
                                 {/* Si existen insumos */}
-                                {!isPending && !typesIsPending && supplyList?.map((supply) => (
+                                {!isPending && !typesIsPending && !gateError && supplyList?.map((supply) => (
                                     <SupplyTableRow
                                         key={supply.id}
                                         supply={supply}
@@ -126,7 +141,7 @@ const Supplies: React.FC = () => {
                                     />
                                 ))}
                                 {/* Error con reintento */}
-                                {!isPending && !typesIsPending && isError && (
+                                {!isPending && !typesIsPending && !gateError && isError && (
                                     <tr>
                                         <td colSpan={6} className="px-4 py-10 text-center">
                                             <p className="font-medium text-destructive">No se pudieron cargar los insumos.</p>
@@ -143,7 +158,7 @@ const Supplies: React.FC = () => {
                                     </tr>
                                 )}
                                 {/* Vacío con conteo */}
-                                {!isPending && !typesIsPending && !isError && !supplyList?.length && (
+                                {!isPending && !typesIsPending && !gateError && !isError && !supplyList?.length && (
                                     <tr>
                                         <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
                                             0 insumos — No se encontraron insumos. Registre uno nuevo con el botón Nuevo.

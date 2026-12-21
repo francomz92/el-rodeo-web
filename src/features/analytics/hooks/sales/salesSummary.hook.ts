@@ -13,6 +13,7 @@ const useSalesSummary = () => {
         data: salesSummary,
         isPending,
         isError,
+        error,
     } = useQuery({
         queryKey: salesSummaryQueryKeys.list(queryParams),
         queryFn: () => analyticsAPI.getSalesSummary(queryParams),
@@ -24,6 +25,7 @@ const useSalesSummary = () => {
         salesSummary,
         isPending,
         isError,
+        error,
         queryParams,
         setQueryParams,
     }

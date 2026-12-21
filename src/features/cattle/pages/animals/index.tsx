@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 
-import { CursorPagination, FilterSelect, SearchInput, WaveSpinner } from "@components/index";
+import { CursorPagination, FilterSelect, PlanGateEmptyState, SearchInput, WaveSpinner } from "@components/index";
 import { Button } from "@components/ui/button";
 import { useDebounce } from "@hooks/index";
 import { useProfile } from "@auth/hooks/profile";
@@ -9,6 +9,7 @@ import { useAnimal, useAnimalList } from "@cattle/hooks/animal";
 import animalQueryKeys from "@cattle/hooks/animal/queryKeys";
 import type { AnimalResponseSchema } from "@cattle/schemas/output/animal";
 import { useAnimalTypeParams } from "@cattle/hooks/animalType";
+import { selectPlanRequiredError } from "@shared/utils/errors.utils";
 
 import { AnimalModal, CreationModal, ProtocolsModal, AnimalTableRow } from "./components";
 import CreateButton from "./components/createButton";
@@ -22,13 +23,14 @@ const Modal = {
 type ModalType = typeof Modal.DETAILS | typeof Modal.PROTOCOLS | typeof Modal.CREATE
 
 const Animals: React.FC = () => {
-    const { user } = useProfile()
-    const { animalList, queryParams, setQueryParams, isError, isLoading } = useAnimalList();
+    const { user, userTenant } = useProfile()
+    const { animalList, queryParams, setQueryParams, isError, isLoading, error: animalListError } = useAnimalList();
     // Block pager navigation while the listing refetches: placeholderData keeps
     // the stale envelope's next_cursor actionable against the new filters.
     const isFetching = useIsFetching({ queryKey: animalQueryKeys.list(queryParams) }) > 0;
     const { delete: deleteAnimal, isDeleting } = useAnimal();
-    const { animalTypeParams, isPending: typesIsLoading } = useAnimalTypeParams()
+    const { animalTypeParams, isPending: typesIsLoading, error: animalTypeParamsError } = useAnimalTypeParams()
+    const gateError = selectPlanRequiredError(animalListError, animalTypeParamsError)
     const [caravanaSearched, setCaravanaSearched] = useState<string | undefined>(undefined)
     const [breedSearched, setBreedSearched] = useState<string | undefined>(undefined)
     const [animalTypes, setAnimalTypes] = useState<Record<string, string>>({})
@@ -133,6 +135,19 @@ const Animals: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
+                                {/* 403 de plan: muro de upgrade con contexto */}
+                                {!isLoading && !typesIsLoading && gateError && (
+                                    <tr>
+                                        <td colSpan={10} className="px-4 py-10">
+                                            <PlanGateEmptyState
+                                                error={gateError}
+                                                featureName="Ganado"
+                                                featureKey="cattle.read"
+                                                plan={userTenant?.plan}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
                                 {/* Cargando: esqueletos por fila */}
                                 {(isLoading || typesIsLoading) && (
                                     <>
@@ -147,7 +162,7 @@ const Animals: React.FC = () => {
                                     </>
                                 )}
                                 {/* Si existen animales */}
-                                {!isLoading && !typesIsLoading && animalList?.items?.map((animal) => (
+                                {!isLoading && !typesIsLoading && !gateError && animalList?.items?.map((animal) => (
                                     <AnimalTableRow
                                         key={animal.id}
                                         animal={animal}
@@ -160,7 +175,7 @@ const Animals: React.FC = () => {
                                     />
                                 ))}
                                 {/* Error con reintento */}
-                                {!isLoading && !typesIsLoading && isError && (
+                                {!isLoading && !typesIsLoading && !gateError && isError && (
                                     <tr>
                                         <td colSpan={10} className="px-4 py-10 text-center">
                                             <p className="font-medium text-destructive">No se pudieron cargar los animales.</p>
@@ -177,7 +192,7 @@ const Animals: React.FC = () => {
                                     </tr>
                                 )}
                                 {/* Vacío con conteo y acción */}
-                                {!isLoading && !typesIsLoading && !isError && !animalList?.items?.length && (
+                                {!isLoading && !typesIsLoading && !gateError && !isError && !animalList?.items?.length && (
                                     <tr>
                                         <td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
                                             0 animales — No se encontraron animales. Registre uno nuevo con el botón Nuevo.

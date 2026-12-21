@@ -14,12 +14,14 @@ import "@fullcalendar/react/themes/forma/theme.css"; // YOUR THEME
 import "@fullcalendar/react/themes/forma/palettes/green.css"; // YOUR THEME'S PALETTE
 
 import "@assets/styles/calendar.css";
-import { DateTimePicker, WaveSpinner } from "@components/index";
+import { DateTimePicker, PlanGateEmptyState, WaveSpinner } from "@components/index";
 import { Badge } from "@components/ui/badge";
 import { Button } from "@components/ui/button";
 import { capitalize } from "@shared/utils/strings.utils";
 import { DEFAULT_TIME_ZONE, formatTime, toYmdString } from "@shared/utils/dates.utils";
 import type { ErrorResponseType } from "@shared/schemas/output/responses.schemas";
+import { selectPlanRequiredError } from "@shared/utils/errors.utils";
+import { useProfile } from "@auth/hooks/profile";
 import { useUserList } from "@auth/hooks/user";
 import { useAnimalScheduleEventList } from "@cattle/hooks/animalScheduleEvent";
 
@@ -31,6 +33,7 @@ import useThemeSchema from "../../../../layers/hooks/useThemeSchema.hook";
 
 const Calendar: React.FC = () => {
     const { isDark } = useThemeSchema();
+    const { userTenant } = useProfile();
     const controller = useCalendarController();
     const { animalScheduleEventList: events, isPending, error, setQueryParams, queryParams } = useAnimalScheduleEventList();
     const { usersList, usersListIsPending } = useUserList();
@@ -51,6 +54,7 @@ const Calendar: React.FC = () => {
     }, [controller.view?.currentStart ? toYmdString(controller.view.currentStart) : ""])
 
     const calendarError = error as ErrorResponseType | null;
+    const calendarGateError = selectPlanRequiredError(calendarError);
     const calendarErrorMessage =
         calendarError?.success === false && calendarError?.error?.message
             ? calendarError.error.message
@@ -90,21 +94,32 @@ const Calendar: React.FC = () => {
             </div>
             <div className="flex flex-col gap-8 lg:flex-row lg:gap-2 lg:justify-center lg:items-center w-full">
                 {calendarError && (
-                    <div className="lg:w-8/10 w-full rounded-xl border border-border bg-card p-6 text-center">
-                        <p className="font-medium text-foreground">{calendarErrorMessage}</p>
-                        <p className="mt-2 text-sm text-muted-foreground">
-                            Verifique que su sesión tenga un tenant asignado e intente nuevamente.
-                        </p>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="mt-4"
-                            onClick={() => setQueryParams({ ...queryParams })}
-                        >
-                            Reintentar
-                        </Button>
-                    </div>
+                    calendarGateError ? (
+                        <div className="lg:w-8/10 w-full">
+                            <PlanGateEmptyState
+                                error={calendarGateError}
+                                featureName="Calendario"
+                                featureKey="calendar.read"
+                                plan={userTenant?.plan}
+                            />
+                        </div>
+                    ) : (
+                        <div className="lg:w-8/10 w-full rounded-xl border border-border bg-card p-6 text-center">
+                            <p className="font-medium text-foreground">{calendarErrorMessage}</p>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                Verifique que su sesión tenga un tenant asignado e intente nuevamente.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="mt-4"
+                                onClick={() => setQueryParams({ ...queryParams })}
+                            >
+                                Reintentar
+                            </Button>
+                        </div>
+                    )
                 )}
                 {!calendarError && (
                 <FullCalendar

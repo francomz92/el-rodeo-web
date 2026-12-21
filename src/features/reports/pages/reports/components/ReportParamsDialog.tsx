@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import DateTimePicker from "@components/DateTimePicker.component"
 import { cn } from "@lib/utils/cssStyle.lib"
+import { PlanGateEmptyState } from "@components/index"
 import { Button } from "@components/ui/button"
 import { Field, FieldLabel } from "@components/ui/field"
 import {
@@ -14,6 +15,8 @@ import {
 } from "@components/ui/dialog"
 
 import { localTodayMidnight, parseYmdToLocalDate, toYmdString } from "@shared/utils/dates.utils"
+import { selectPlanRequiredError } from "@shared/utils/errors.utils"
+import { useProfile } from "@auth/hooks/profile"
 
 import { useReportDownload } from "../../../hooks/download"
 import {
@@ -48,7 +51,9 @@ interface ReportParamsDialogProps {
 }
 
 const ReportParamsDialog: React.FC<ReportParamsDialogProps> = ({ entry, onClose }) => {
+    const { userTenant } = useProfile()
     const { generate, isGenerating, generationError } = useReportDownload(entry)
+    const gateError = selectPlanRequiredError(generationError)
     const [filters, setFilters] = useState<SalesReportFiltersType>(buildInitialFilters)
     const [format, setFormat] = useState<ReportFormat>(entry.formats[0] ?? "pdf")
     const [validationError, setValidationError] = useState<string | null>(null)
@@ -148,7 +153,15 @@ const ReportParamsDialog: React.FC<ReportParamsDialogProps> = ({ entry, onClose 
                             {validationError}
                         </p>
                     )}
-                    {!validationError && generationError && (
+                    {!validationError && gateError && (
+                        <PlanGateEmptyState
+                            error={gateError}
+                            featureName="Informes"
+                            featureKey="reports.export"
+                            plan={userTenant?.plan}
+                        />
+                    )}
+                    {!validationError && !gateError && generationError && (
                         <p role="alert" className="text-sm text-destructive">
                             No se pudo generar el reporte. Verificá el período e intentá de nuevo.
                         </p>

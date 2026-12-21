@@ -9,6 +9,7 @@ const useInventorySummary = () => {
         data: inventorySummary,
         isPending,
         isError,
+        error,
     } = useQuery({
         queryKey: inventorySummaryQueryKeys.lists(),
         queryFn: () => analyticsAPI.getInventorySummary(),
@@ -19,6 +20,7 @@ const useInventorySummary = () => {
         inventorySummary,
         isPending,
         isError,
+        error,
     }
 };
 

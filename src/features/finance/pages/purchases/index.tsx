@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 
-import { CursorPagination, FilterSelect, WaveSpinner } from "@components/index";
+import { CursorPagination, FilterSelect, PlanGateEmptyState, WaveSpinner } from "@components/index";
 import { Button } from "@components/ui/button";
 import { useProfile } from "@auth/hooks/profile";
 
@@ -13,6 +13,7 @@ import { useSupplyParams } from "@finance/hooks/supply";
 import type { PurchaseListQueryParams } from "@finance/schemas/input/purchase.schemas";
 import type { PurchaseResponseSchema } from "@finance/schemas/output/purchase";
 import { PURCHASE_STATUS_OPTIONS, UNIT_OF_MEASUREMENT } from "@finance/constants";
+import { selectPlanRequiredError } from "@shared/utils/errors.utils";
 
 const Modal = {
     DETAILS: "details",
@@ -21,13 +22,14 @@ const Modal = {
 type ModalType = typeof Modal.DETAILS | typeof Modal.CREATE
 
 const Purchases: React.FC = () => {
-    const { user } = useProfile()
-    const { purchaseList, purchasePage, queryParams, setQueryParams, isError, isPending } = usePurchaseList();
+    const { user, userTenant } = useProfile()
+    const { purchaseList, purchasePage, queryParams, setQueryParams, isError, isPending, error: purchaseListError } = usePurchaseList();
     // Block pager navigation while the listing refetches: placeholderData keeps
     // the stale envelope's next_cursor actionable against the new filters.
     const isFetching = useIsFetching({ queryKey: purchaseQueryKeys.list(queryParams) }) > 0;
     const { delete: deletePurchase, isDeleting, confirm: confirmPurchase, isConfirming } = usePurchase();
-    const { supplyParams, isPending: suppliesIsPending } = useSupplyParams();
+    const { supplyParams, isPending: suppliesIsPending, error: supplyParamsError } = useSupplyParams();
+    const gateError = selectPlanRequiredError(purchaseListError, supplyParamsError);
     const [supplyOptions, setSupplyOptions] = useState<Record<string, string>>({})
     const [supplyUnits, setSupplyUnits] = useState<Record<string, string>>({})
     const [selectedPurchase, setSelectedPurchase] = useState<PurchaseResponseSchema | null>(null);
@@ -111,6 +113,19 @@ const Purchases: React.FC = () => {
                                 </tr>
                             </thead>
                             <tbody>
+                                {/* 403 de plan: muro de upgrade con contexto */}
+                                {!isPending && !suppliesIsPending && gateError && (
+                                    <tr>
+                                        <td colSpan={8} className="px-4 py-10">
+                                            <PlanGateEmptyState
+                                                error={gateError}
+                                                featureName="Compras"
+                                                featureKey="finance.read"
+                                                plan={userTenant?.plan}
+                                            />
+                                        </td>
+                                    </tr>
+                                )}
                                 {/* Cargando: esquelos por fila */}
                                 {(isPending || suppliesIsPending) && (
                                     <>
@@ -125,7 +140,7 @@ const Purchases: React.FC = () => {
                                     </>
                                 )}
                                 {/* Si existen compras */}
-                                {!isPending && !suppliesIsPending && purchaseList?.map((purchase) => (
+                                {!isPending && !suppliesIsPending && !gateError && purchaseList?.map((purchase) => (
                                     <PurchaseTableRow
                                         key={purchase.id}
                                         purchase={purchase}
@@ -139,7 +154,7 @@ const Purchases: React.FC = () => {
                                     />
                                 ))}
                                 {/* Error con reintento */}
-                                {!isPending && !suppliesIsPending && isError && (
+                                {!isPending && !suppliesIsPending && !gateError && isError && (
                                     <tr>
                                         <td colSpan={8} className="px-4 py-10 text-center">
                                             <p className="font-medium text-destructive">No se pudieron cargar las compras.</p>
@@ -156,7 +171,7 @@ const Purchases: React.FC = () => {
                                     </tr>
                                 )}
                                 {/* Vacío con conteo */}
-                                {!isPending && !suppliesIsPending && !isError && !purchaseList?.length && (
+                                {!isPending && !suppliesIsPending && !gateError && !isError && !purchaseList?.length && (
                                     <tr>
                                         <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                                             0 compras — No se encontraron compras. Registre una nueva con el botón Nuevo.
