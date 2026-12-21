@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { Edit2, EyeClosed } from "lucide-react";
 
 import { cn } from "@lib/utils/cssStyle.lib";
-import { StatusBadge, WaveSpinner } from "@components/index";
+import { PlanGateEmptyState, StatusBadge, WaveSpinner } from "@components/index";
 import { Card, CardContent, CardFooter, CardHeader } from "@components/ui/card";
 import { Input } from "@components/ui/input";
 import { Field, FieldError, FieldLabel } from "@components/ui/field";
 import { Button } from "@components/ui/button";
-import { useToast, useFormHook } from "@hooks/index";
+import { useApiErrorHandler, useFormHook } from "@hooks/index";
 import { FIELD_LABEL_STATE_STYLES, inputStyle } from "@shared/constants/styles";
 import { mapErrors } from "@shared/utils/forms.utils";
+import { isPlanRequiredError, selectPlanRequiredError } from "@shared/utils/errors.utils";
 import type { ErrorResponseType } from "@shared/schemas/output/responses.schemas";
+import { useProfile } from "@auth/hooks/profile";
 import { useAnimalProtocol } from "@cattle/hooks/animalProtocol";
 import { AnimalProtocolUpdateValidationSchema, type AnimalProtocolUpdateType } from "@cattle/schemas/input/animalProtocol.schema";
 import type { AnimalResponseSchema } from "@cattle/schemas/output/animal";
@@ -27,8 +29,11 @@ const STATUS_BADGE_STYLE = {
 };
 
 const ProtocolModalContent: React.FC<ProtocolsModalContent> = ({ animal, onClose, closeModal }) => {
-    const toast = useToast();
+    const handleApiError = useApiErrorHandler();
+    const { userTenant } = useProfile();
     const { animalProtocol, isPending, error, update, isUpdating, updateError } = useAnimalProtocol(animal.id);
+    const queryError = error as ErrorResponseType | null;
+    const gateError = selectPlanRequiredError(queryError);
     const [switchEditEnabled, setSwitchEdit] = useState<boolean>(false);
 
     const form = useFormHook(AnimalProtocolUpdateValidationSchema, { mode: "onChange" });
@@ -53,7 +58,8 @@ const ProtocolModalContent: React.FC<ProtocolsModalContent> = ({ animal, onClose
         if (!error) return;
 
         const err = error as ErrorResponseType;
-        toast.error(err.error?.message!);
+        if (isPlanRequiredError(err)) return;
+        handleApiError(err, err.error?.message);
         onCloseModal();
     }, [error]);
 
@@ -84,6 +90,28 @@ const ProtocolModalContent: React.FC<ProtocolsModalContent> = ({ animal, onClose
             },
         );
     };
+
+    if (gateError) {
+        return (
+            <div className="absolute inset-0 grid place-content-center bg-background/80">
+                <Card className="p-0">
+                    <CardHeader className="relative gap-6 px-6 pt-6 pb-6 border-b border-border flex justify-center">
+                        <button onClick={onCloseModal} className="hover:scale-125 duration-200" title="Cerrar">
+                            <EyeClosed className="size-4" />
+                        </button>
+                    </CardHeader>
+                    <CardContent className="p-6">
+                        <PlanGateEmptyState
+                            error={gateError}
+                            featureName="Protocolos"
+                            featureKey="cattle.read"
+                            plan={userTenant?.plan}
+                        />
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className="absolute inset-0 grid place-content-center bg-background/80">

@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useApiErrorHandler } from "@hooks/index";
+import type { ErrorResponseType } from "@shared/schemas/output/responses.schemas";
+
 import animalProtocolQueryKeys from "./queryKeys";
 import { animalProtocolAPI } from "../../services/api";
 import type { AnimalProtocolUpdateType } from "../../schemas/input/animalProtocol.schema";
@@ -7,6 +10,7 @@ import animalQueryKeys from "../animal/queryKeys";
 
 const useAnimalProtocol = (animalId: string) => {
     const queryClient = useQueryClient();
+    const handleApiError = useApiErrorHandler();
 
     const {
         data: animalProtocol,
@@ -28,6 +32,7 @@ const useAnimalProtocol = (animalId: string) => {
             queryClient.invalidateQueries({ queryKey: animalQueryKeys.detail(animalId) });
             queryClient.invalidateQueries({ queryKey: animalQueryKeys.lists() });
         },
+        onError: (error: ErrorResponseType) => handleApiError(error),
     });
 
     const deleteAnimalProtocolMutation = useMutation({
@@ -38,6 +43,7 @@ const useAnimalProtocol = (animalId: string) => {
             queryClient.invalidateQueries({ queryKey: animalQueryKeys.detail(animalId) });
             queryClient.invalidateQueries({ queryKey: animalQueryKeys.lists() });
         },
+        onError: (error: ErrorResponseType) => handleApiError(error),
     });
 
     return {

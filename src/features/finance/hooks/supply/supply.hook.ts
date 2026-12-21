@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { useToast } from "@hooks/index"
+import { useApiErrorHandler, useToast } from "@hooks/index"
 import type { ErrorResponseType } from "@shared/schemas/output/responses.schemas"
-import { notifyApiError } from "@shared/utils/errors.utils"
 
 import supplyQueryKeys from "./queryKeys"
 import { supplyAPI } from "../../services/api"
@@ -11,6 +10,7 @@ import type { SupplyCreationType, SupplyUpdateType } from "../../schemas/input/s
 const useSupply = (supplyId?: string) => {
     const queryClient = useQueryClient()
     const toast = useToast()
+    const handleApiError = useApiErrorHandler()
 
     const {
         data: supply,
@@ -29,6 +29,7 @@ const useSupply = (supplyId?: string) => {
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.detail(supplyId) })
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.params() })
         },
+        onError: (error: ErrorResponseType) => handleApiError(error)
     })
 
     const createAnimalMutation = useMutation({
@@ -37,7 +38,7 @@ const useSupply = (supplyId?: string) => {
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.lists() })
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.params() })
         },
-        onError: (error: ErrorResponseType) => notifyApiError(toast, error)
+        onError: (error: ErrorResponseType) => handleApiError(error)
     })
 
     const deleteAnimalMutation = useMutation({
@@ -48,7 +49,7 @@ const useSupply = (supplyId?: string) => {
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.detail(supplyId) })
             queryClient.invalidateQueries({ queryKey: supplyQueryKeys.params() })
         },
-        onError: (error: ErrorResponseType) => notifyApiError(toast, error)
+        onError: (error: ErrorResponseType) => handleApiError(error)
     })
 
     return {

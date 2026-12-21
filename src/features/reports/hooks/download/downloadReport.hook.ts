@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query"
 
-import { useToast } from "@hooks/index"
+import { useApiErrorHandler, useToast } from "@hooks/index"
 import { saveBlob } from "@shared/utils/download.utils"
 import type { ErrorResponseType } from "@shared/schemas/output/responses.schemas"
 
@@ -15,6 +15,7 @@ interface ReportGenerationInput {
 
 const useReportDownload = (report: ReportCatalogEntry) => {
     const toast = useToast()
+    const handleApiError = useApiErrorHandler()
 
     const generationMutation = useMutation({
         mutationFn: (input: ReportGenerationInput) =>
@@ -28,9 +29,7 @@ const useReportDownload = (report: ReportCatalogEntry) => {
             toast.success("Reporte generado correctamente.")
         },
         onError: (error: ErrorResponseType) => {
-            if (error?.success === false && error?.error?.message) {
-                toast.error(error.error.message)
-            }
+            handleApiError(error, error?.error?.message)
         },
     })
 

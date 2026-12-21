@@ -15,3 +15,4 @@ export { default as RecordsCounter } from "./RecordsCounter.component";
 export { default as StatusBadge } from "./StatusBadge";
 export { default as DateTimePicker } from "./DateTimePicker.component";
 export { default as FieldLeavesBackground } from "./FieldLeavesBackground";
+export { default as PlanGateEmptyState } from "./PlanGateEmptyState.component";
