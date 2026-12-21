@@ -8,7 +8,7 @@ export type PaymentStatus = "pending" | "approved" | "rejected";
 export type PaymentResponseSchema = {
     id: string;
     status: PaymentStatus;
-    amount: number;
+    amount: string | number;
     currency: string;
     description: string | null;
     payment_method: string | null;
