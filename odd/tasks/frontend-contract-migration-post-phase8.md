@@ -190,10 +190,11 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 - **T14** S2,S8 — Central 403/409 handling: `plan_required_error` → upgrade wall (never the form
   mapper); `quota_exceeded_error` → toast with message plus upgrade path; add the missing
   `onError` to the five mutation hooks listed in the inventory; align `downloadReport` and
-  `protocolsModal` with the shared helper. · Route: inline · Commit: pending
+  `protocolsModal` with the shared helper. · Route: inline · Commit: e01c488 · DONE (L8)
 - **T15** S3,S8 — Gate-driven UI: list/detail 403 → explained empty state (not an empty list);
   sidebar promo wired to billing; quota usage from the tenant payload. · Route: inline · Commit:
-  pending
+  977993d · DONE (L8) — tenant payload exposes only plan features/quotas limits, no current
+  usage (usage appears only in `quota_warnings`, T16)
 - **T16** S8 — Render `quota_warnings` (`resource`, `current_usage`, `limit`) from plan-change
   responses. · Route: inline · Commit: 8c4df4e · DONE (L7)
 
@@ -295,3 +296,9 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   `git diff --check` clean. Card tokenization not executed in a browser yet (manual check pending in
   T18 with the configured key). Slice boundary: 3083 authored lines across 17 commits; local only,
   no push.
+- **L8** (2026-12-20) F4 complete (T14-T15): `e01c488` shared gate error handling + mutation
+  `onError`s + `downloadReport`/`protocolsModal`, `977993d` gate empty states + sidebar promo,
+  `49e418b` tests. Checks: `tsc -b` ok, `npm run test` 148 passed (15 files), `npm run lint` exit 0,
+  `git diff --check` clean. Contract fact: tenant payload has no current quota usage; only plan
+  features and quota limits are exposed, so no usage was invented. Slice boundary: 4112 authored
+  lines across 21 commits; local only, no push.
