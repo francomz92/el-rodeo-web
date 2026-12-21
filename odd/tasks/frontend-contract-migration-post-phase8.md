@@ -155,13 +155,14 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 
 - **T5** S4 — Auth constants, request/confirm schemas, service, `useRequestPasswordReset` and
   `useConfirmPasswordReset`; map 422 confirm `message`, 429 and field details. · Route: inline ·
-  Commit: pending
+  Commit: 97ed8f4 · DONE (L6)
 - **T6** S4 — Public screens `/forgot-password` and `/reset-password` under `<GuestedRoute>`, link
   from login, neutral message, `inputMode="numeric"` code kept as a string, password + confirmation
   (8-50), resend action with invalidation note, 5-attempt note, no pre-submit on Enter from the code
-  field, clear query cache and redirect to `/login` on success. · Route: inline · Commit: pending
+  field, clear query cache and redirect to `/login` on success. · Route: inline · Commit: e6ccc41 ·
+  DONE (L6)
 - **T7** S4 — Tests: code/password validation, 422 message surfacing, 429 handling, field details
-  mapping. · Route: inline · Commit: pending
+  mapping. · Route: inline · Commit: 07dccdf · DONE (L6)
 
 ### F3 — Billing
 
@@ -279,3 +280,8 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   skipped native assessment (`rdd-off-assessment-skipped`) and no review is due. Recorded the
   backend 429 envelope detail: code `rate_limit_exceeded_error` with `details[field=rate_limit]`
   (`rate_limit_errors.py`), added to `API_ERROR_CODES` as `rateLimit`.
+- **L6** (2026-12-20) F2 complete (T5-T7): `97ed8f4` constants/schemas/service/hooks,
+  `e6ccc41` forgot/reset screens + public routes + login link, `07dccdf` 20 tests. Checks:
+  `tsc -b` ok, `npm run test` 103 passed (10 files), `npm run lint` 0 errors, `git diff --check`
+  clean. First worker run failed before edits on provider quota; relaunched after the reset and
+  completed. Slice boundary: 1528 authored lines across 13 commits; local only, no push.
