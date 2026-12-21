@@ -201,10 +201,10 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 ### F5 — Verification
 
 - **T17** S9 — Run `npm run build`, `npm run lint`, `npm run test`; fix failures within limits;
-  record counts. · Route: inline · Commit: pending
+  record counts. · Route: inline · DONE (L9)
 - **T18** S9 — Manual browser verification against the local API (reset request/confirm, gates
   403/409, billing reads and plan change; activation only if `VITE_MP_PUBLIC_KEY` is provided);
-  record evidence. · Route: inline · Commit: pending
+  record evidence. · Route: inline · BLOCKED (L9)
 - **T19** S10 — Contract mismatches reported before inventing behavior (MP public key, plan
   catalog, expired reactivation). · Route: inline · Commit: n/a · DONE (L2)
 
@@ -302,3 +302,9 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   `git diff --check` clean. Contract fact: tenant payload has no current quota usage; only plan
   features and quota limits are exposed, so no usage was invented. Slice boundary: 4112 authored
   lines across 21 commits; local only, no push.
+- **L9** (2026-12-20) F5 verification: T17 `npm run build` exit 0 (chunk-size warning only),
+  `npm run lint` exit 0 (pre-existing warnings), `npx vitest run` 148 passed (15 files), `tsc -b`
+  exit 0. T18 blocked by environment: local API not running (`http://localhost:8000` refused),
+  Docker socket permission denied, no Postgres/Redis listening, and the in-app browser needs X11
+  while this session is on Wayland (`gentle-browser` fails with `unsupported`). Manual browser
+  verification remains pending once the local API stack is up and an X11 browser is available.
