@@ -169,19 +169,21 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
 - **T8** S5,S6 — Activation: `POST /billing/subscriptions {plan_type, card_token_id}` with
   MercadoPago.js CardForm (`VITE_MP_PUBLIC_KEY`); trial→active and canceled→reactivate on the same
   plan only; block plan switching through POST (gap 2); `expired` shows the gap notice. · Route:
-  inline · Commit: pending
+  inline · Commit: 339be9e, 8c4df4e · DONE (L7)
 - **T9** S5,S6,S7 — Plan change: `PUT /billing/subscriptions/plan {plan_type}` OWNER-only; upgrade
   redirects to `checkout_url`; downgrade renders `quota_warnings`; same plan is a no-op; refetch
-  after return; no pending/scheduled rendering. · Route: inline · Commit: pending
+  after return; no pending/scheduled rendering. · Route: inline · Commit: 339be9e, 8c4df4e ·
+  DONE (L7)
 - **T10** S5 — Cancel: `POST /billing/subscriptions/{id}/cancel` OWNER-only with a confirmation
-  stating immediate gate loss; idempotent 200; refetch. · Route: inline · Commit: pending
+  stating immediate gate loss; idempotent 200; refetch. · Route: inline · Commit: 339be9e, 8c4df4e ·
+  DONE (L7)
 - **T11** S5 — Payment method: `POST /billing/subscriptions/{id}/payment-method {card_token_id}`
-  OWNER-only via CardForm. · Route: inline · Commit: pending
+  OWNER-only via CardForm. · Route: inline · Commit: 339be9e, 8c4df4e · DONE (L7)
 - **T12** S5 — Payments: `GET /billing/payments` cursor pagination, ADMIN+ route, split
-  `payment_method` on `|`. · Route: inline · Commit: pending
+  `payment_method` on `|`. · Route: inline · Commit: 339be9e, 8c4df4e · DONE (L7)
 - **T13** S5 — (optional, deferrable) Webhooks CRUD `/webhooks` ADMIN+; `204` delete;
   `WebhookUpdate` omits `url` to preserve it; plain `detail` 403 shape. · Route: inline · Commit:
-  pending
+  none · DEFERRED (optional; no UI requirement prioritized in this migration)
 
 ### F4 — Gate and quota UX
 
@@ -193,7 +195,7 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   sidebar promo wired to billing; quota usage from the tenant payload. · Route: inline · Commit:
   pending
 - **T16** S8 — Render `quota_warnings` (`resource`, `current_usage`, `limit`) from plan-change
-  responses. · Route: inline · Commit: pending
+  responses. · Route: inline · Commit: 8c4df4e · DONE (L7)
 
 ### F5 — Verification
 
@@ -285,3 +287,11 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   `tsc -b` ok, `npm run test` 103 passed (10 files), `npm run lint` 0 errors, `git diff --check`
   clean. First worker run failed before edits on provider quota; relaunched after the reset and
   completed. Slice boundary: 1528 authored lines across 13 commits; local only, no push.
+- **L7** (2026-12-20) F3 complete (T8-T12, T16): `339be9e` billing API/hooks/helpers + MercadoPago
+  React SDK dependency (`@mercadopago/sdk-react` after clean pnpm 11 reinstall), `8c4df4e` `/billing`
+  page + CardPayment brick + route, `ff15ce2` 22 tests. T13 webhooks deferred (optional). Payment
+  `amount` widened to `string | number` to match the documented `"15000.00"` example. Checks:
+  `tsc -b` ok, `npm run test` 125 passed (12 files), `npm run lint` exit 0 (pre-existing warnings),
+  `git diff --check` clean. Card tokenization not executed in a browser yet (manual check pending in
+  T18 with the configured key). Slice boundary: 3083 authored lines across 17 commits; local only,
+  no push.
