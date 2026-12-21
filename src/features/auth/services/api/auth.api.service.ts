@@ -11,6 +11,11 @@ import type {
     RegisterInviteType,
     RegisterType,
 } from "../../schemas/input/authentication.schemas";
+import type {
+    PasswordResetConfirmType,
+    PasswordResetRequestType,
+} from "../../schemas/input/passwordReset.schemas";
+import type { SimpleMessageResponseSchema } from "../../../shared/schemas/output/responses.schemas";
 
 
 class AuthAPI {
@@ -34,6 +39,14 @@ class AuthAPI {
 
     inviteToTenant(data: RegisterInviteType): Promise<RegisterInviteResponseSchema> {
         return this.httpClient.post(AUTH_ENDPOINTS.inviteToTenant, { ...data });
+    }
+
+    requestPasswordReset(data: PasswordResetRequestType): Promise<SimpleMessageResponseSchema> {
+        return this.httpClient.post(AUTH_ENDPOINTS.requestPasswordReset, { ...data });
+    }
+
+    confirmPasswordReset(data: PasswordResetConfirmType): Promise<SimpleMessageResponseSchema> {
+        return this.httpClient.post(AUTH_ENDPOINTS.confirmPasswordReset, { ...data });
     }
 
     // refreshToken(data: any): Promise<Result<RefreshTokenResponseSchema, StandardErrorResponseSchema>> {

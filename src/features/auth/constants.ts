@@ -5,6 +5,8 @@ export const AUTH_ENDPOINTS = {
     inviteToTenant: "/auth/invite",
     refreshToken: "/auth/refresh",
     getWebSocketToken: "/auth/ws-token",
+    requestPasswordReset: "/auth/password-reset/request",
+    confirmPasswordReset: "/auth/password-reset/confirm",
 }
 
 export const USER_ENDPOINTS = {
