@@ -12,6 +12,7 @@ import { AUTH_ROLES } from "@auth/constants";
 
 const Home = lazy(() => import("@shared/pages/home"));
 const NotFound = lazy(() => import("@shared/pages/notFound"));
+const Billing = lazy(() => import("@billing/pages/billing"));
 const Layout = lazy(() => import("../layers/layout"));
 
 export default createBrowserRouter([
@@ -35,6 +36,10 @@ export default createBrowserRouter([
                     },
                     ...cattleRouter.privated,
                     ...financeRouter.privated,
+                    {
+                        path: "billing",
+                        element: <Billing />,
+                    },
                     {
                         element: <ProtectedRoute roles={[AUTH_ROLES.ADMIN, AUTH_ROLES.OWNER, AUTH_ROLES.SUPERADMIN]} />,
                         children: reportsRouter.privated,
