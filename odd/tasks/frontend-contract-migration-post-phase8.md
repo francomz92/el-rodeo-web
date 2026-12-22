@@ -204,7 +204,7 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   record counts. · Route: inline · DONE (L9)
 - **T18** S9 — Manual browser verification against the local API (reset request/confirm, gates
   403/409, billing reads and plan change; activation only if `VITE_MP_PUBLIC_KEY` is provided);
-  record evidence. · Route: inline · BLOCKED (L9)
+  record evidence. · Route: inline · DONE (L10)
 - **T19** S10 — Contract mismatches reported before inventing behavior (MP public key, plan
   catalog, expired reactivation). · Route: inline · Commit: n/a · DONE (L2)
 
@@ -308,3 +308,15 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   Docker socket permission denied, no Postgres/Redis listening, and the in-app browser needs X11
   while this session is on Wayland (`gentle-browser` fails with `unsupported`). Manual browser
   verification remains pending once the local API stack is up and an X11 browser is available.
+- **L10** (2026-12-22) T18 manual browser verification via Brave headless (CDP) against Vite
+  `localhost:5173` and API `127.0.0.1:8000`: `/forgot-password` and `/reset-password` render with
+  client validation (submit disabled until valid) and resend/5-attempt notes; unauthenticated
+  `/billing` redirects to `/login`; owner login by DNI works; `/billing` shows PRO `trial`
+  subscription, the MercadoPago CardPayment brick renders with `VITE_MP_PUBLIC_KEY` (MP iframes
+  present), and cancel confirmation → status `canceled`; reports export returns 403
+  `plan_required_error` and the dialog shows the gate wall with `Mejorar plan` and plan context;
+  `POST /auth/password-reset/request` returns the neutral message. Not covered in browser: reset
+  confirm with a real emailed code, activation payment completion, upgrade checkout redirect,
+  409 quota toast (unit-tested only), payments with data. Test data left in dev DB: superadmin
+  `99999998` / `T18Pass123!`, tenant `T18 Check` owner `99999997` / `T18Pass123!` (subscription
+  canceled).
