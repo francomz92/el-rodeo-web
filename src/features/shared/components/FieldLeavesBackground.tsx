@@ -4,7 +4,7 @@ const FieldLeavesBackground = ({ children }: { children: React.ReactNode }) => {
             <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full text-input" width="100%" height="100%" fill="none">
                 <defs>
                     <pattern id="field-leaves" width="400" height="400" patternUnits="userSpaceOnUse">
-                        <g stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                        <g stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                           <g transform="translate(50 70) rotate(-25) scale(0.9)">
                             <path d="M0 0C8-11 21-15 34-15 32-2 18 7 0 0Z"/>
                             <path d="M3-1.5C13-6 23-10.5 31-13.5"/>

@@ -320,3 +320,8 @@ Source of truth (read-only): `/home/franco/DEV/projects/el-rodeo/el-rodeo-api/fr
   409 quota toast (unit-tested only), payments with data. Test data left in dev DB: superadmin
   `99999998` / `T18Pass123!`, tenant `T18 Check` owner `99999997` / `T18Pass123!` (subscription
   canceled).
+- **L11** (2026-12-22) Fixed console warning `Invalid DOM property stroke-width` reported on the
+  billing screen: `src/features/shared/components/FieldLeavesBackground.tsx` used kebab-case SVG
+  attributes (`stroke-width`, `stroke-linecap`, `stroke-linejoin`); changed to camelCase
+  (`strokeWidth`, `strokeLinecap`, `strokeLinejoin`). Checks: `tsc -b` ok, 148 tests passed,
+  `npm run lint` exit 0, `git diff --check` clean.
